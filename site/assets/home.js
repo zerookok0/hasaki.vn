@@ -72,7 +72,75 @@
     }).join('') + '</div>';
   }
 
-  /* ---------- 3. Flash（DEAL ĐỈNH） ---------- */
+  /* ---------- 3. 特惠专区（引流位） ---------- */
+  function special(d) {
+    var el = HS.q('#special-slot');
+    if (!el) return;
+    var items = (d && d.items) || [];
+    if (!items.length) { el.innerHTML = ''; return; }
+
+    el.innerHTML =
+      '<div class="sp-wrap">' +
+        '<div class="sp-head">' +
+          '<span class="sp-fire">🔥</span>' +
+          '<div><div class="sp-t">' + esc(d.title || 'ƯU ĐÃI ĐẶC BIỆT') + '</div>' +
+          (d.sub ? '<div class="sp-sub">' + esc(d.sub) + '</div>' : '') + '</div>' +
+          '<div class="sp-clock"><span class="lab">Kết thúc sau</span>' +
+            '<b data-sp-h>00</b><i>:</i><b data-sp-m>00</b><i>:</i><b data-sp-s>00</b>' +
+          '</div>' +
+        '</div>' +
+        '<div class="sp-grid">' + items.map(function (p) {
+          var off = HS.offPercent(p.market_price, HS.priceOf(p));
+          return '<div class="sp-cell" data-sp="' + p.id + '">' +
+            (off ? '<div class="sp-tag">TIẾT KIỆM ' + off + '%</div>' : '') +
+            HS.cardHTML(p) +
+            '<button class="sp-buy" type="button" data-buy="' + p.id + '">Mua ngay</button>' +
+            '</div>';
+        }).join('') + '</div>' +
+      '</div>';
+
+    /* 引流位图片必须立刻出，不走 lazy */
+    HS.qa('#special-slot .card-media img').forEach(function (img) {
+      img.setAttribute('loading', 'eager');
+      img.setAttribute('fetchpriority', 'high');
+    });
+
+    /* 倒计时 */
+    var hEl = HS.q('[data-sp-h]', el), mEl = HS.q('[data-sp-m]', el), sEl = HS.q('[data-sp-s]', el);
+    if (hEl && mEl && sEl) {
+      var end = Number(d.endAt) || (Date.now() + (Number(d.hours) || 8) * 3600e3);
+      if (end < Date.now()) { end = Date.now() + (Number(d.hours) || 8) * 3600e3; }
+      (function tick() {
+        var left = Math.max(0, end - Date.now());
+        hEl.textContent = String(Math.floor(left / 3600e3)).padStart(2, '0');
+        mEl.textContent = String(Math.floor(left % 3600e3 / 60e3)).padStart(2, '0');
+        sEl.textContent = String(Math.floor(left % 60e3 / 1000)).padStart(2, '0');
+        if (left <= 0) {
+          try { sessionStorage.removeItem('hs_special_end'); } catch (e) {}
+        }
+        setTimeout(tick, 1000);
+      })();
+    }
+
+    /* 加购 */
+    var byId = {};
+    items.forEach(function (p) { byId[String(p.id)] = p; });
+    el.addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('[data-buy]') : null;
+      if (!btn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      var p = byId[btn.getAttribute('data-buy')];
+      if (!p) return;
+      HS.cart.add(p, 1);
+      HS.toast('Đã thêm vào giỏ hàng');
+      var badge = btn.textContent;
+      btn.textContent = 'Đã thêm ✓';
+      setTimeout(function () { btn.textContent = badge; }, 1200);
+    });
+  }
+
+  /* ---------- 4. Flash（DEAL ĐỈNH） ---------- */
   function flash(d) {
     var el = HS.q('#flash-slot');
     if (!el) return;
@@ -179,19 +247,23 @@
 
   function boot() {
     HS.mountChrome('DANH MỤC');
-    fetch('/data/home.json').then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })
-      .then(function (d) {
-        brandbar(d); slider(d); shortcuts(d); flash(d); deals(d); topSearch(d); brands(d); cats(d);
-        /* 源站区块顺序：轮播 → 快捷入口 → Flash → Deals → 热搜 → 品牌 → 类目 */
-        var main = HS.q('#home-main');
-        if (main) {
-          ['#hero-slot', '#quick-slot', '#flash-slot', '#subbanner-slot', '#best-slot', '#brands-slot', '#cats-slot']
-            .forEach(function (sel) {
-              var n = HS.q(sel);
-              if (n && n.parentNode === main) main.appendChild(n);
-            });
-        }
-      });
+    Promise.all([
+      fetch('/data/home.json').then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }),
+      fetch('/data/special.json').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+    ]).then(function (res) {
+      var d = res[0] || {};
+      var sp = res[1];
+      brandbar(d); slider(d); shortcuts(d); special(sp || {}); flash(d); deals(d); topSearch(d); brands(d); cats(d);
+      /* 源站区块顺序：轮播 → 快捷入口 → 特惠专区 → Flash → Deals → 热搜 → 品牌 → 类目 */
+      var main = HS.q('#home-main');
+      if (main) {
+        ['#hero-slot', '#quick-slot', '#special-slot', '#flash-slot', '#subbanner-slot', '#best-slot', '#brands-slot', '#cats-slot']
+          .forEach(function (sel) {
+            var n = HS.q(sel);
+            if (n && n.parentNode === main) main.appendChild(n);
+          });
+      }
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

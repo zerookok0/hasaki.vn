@@ -13,9 +13,9 @@ const RAW = path.join(ROOT, 'raw');
 const DATA = path.join(ROOT, 'data');
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const PAGES = Number(process.env.PAGES || 6);
-const DISCOUNT = 0.6;
+/* 价格对齐源站：不做折扣换算 */
 
-const salePrice = (m) => (Number(m) > 0 ? Math.round((Number(m) * DISCOUNT) / 100) * 100 : 0);
+const sourcePrice = (m, p) => { const s = Number(p) || 0; const k = Number(m) || 0; return s > 0 ? Math.round(s) : Math.round(k); };
 
 function get(p) {
   const out = execFileSync('curl.exe', ['-s', '--max-time', '45', '-x', 'http://127.0.0.1:7890', '-A', UA,
@@ -32,7 +32,7 @@ function toRow(p) {
     p.name || '',
     (p.brand && p.brand.name) || '',
     market,
-    salePrice(market),
+    sale,
     p.image || '',
     p.category_name || '',
     (p.rating && p.rating.average) || 0,

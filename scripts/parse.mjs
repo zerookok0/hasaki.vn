@@ -14,7 +14,7 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const RAW = path.join(ROOT, 'raw');
 const DATA = path.join(ROOT, 'data');
 
-const DISCOUNT = 0.6;
+const DISCOUNT = 1;
 
 function slugify(s) {
   return String(s || '')
@@ -58,10 +58,16 @@ function sanitizeHtml(s) {
     .replace(/style="[^"]*font-family:[^"]*"/gi, '');
 }
 
-function salePrice(market) {
-  const m = Number(market) || 0;
-  if (m <= 0) return 0;
-  return Math.round((m * DISCOUNT) / 100) * 100;
+/* ---------- 定价：全部对齐源站 ----------
+ *   源站详情 price = 实际售价，market_price = 划线价（原价）
+ *   不再做任何折扣换算；源站无 price 时退回 market_price */
+const PRICE_MODE = 'source';
+
+function sourcePrice(p) {
+  const s = Number(p && p.price) || 0;
+  const m = Number(p && p.market_price) || 0;
+  if (s > 0) return Math.round(s);
+  return Math.round(m);
 }
 
 function mkdirs() {
@@ -145,8 +151,10 @@ for (const f of files) {
   if (!p || p.dead) { dead++; continue; }
 
   const market = Number(p.market_price) || Number(p.price) || 0;
-  const sale = salePrice(market);
+  const sale = sourcePrice(p);
   if (!market || !sale) { dead++; continue; }
+  /* 源站用 99999999.9999 标记「赠品/不单卖」，这类不能当正常商品卖 */
+  if (market >= 99999999 || sale >= 99999999) { dead++; continue; }
   /* 原站本身没有图的 SKU 也照样收录（前端用占位图），保证"全量商品" */
   const img = (p.gallery && p.gallery[0]) || '';
 
@@ -207,7 +215,8 @@ for (const f of files) {
   const detail = {
     id: p.id, sku: p.sku, name: p.name, en: p.en || '', cat_name: leafName, cat_slug: leafSlug,
     brand: p.brand ? { name: p.brand.name, image: p.brand.image || '' } : null,
-    market_price: market, sale, price: p.price || market,
+    market_price: market, sale, price: sale,
+    discount_percent: Number(p.discount_percent) || (market > sale ? Math.round((1 - sale / market) * 100) : 0),
     quantity: p.quantity || 0, bought_count: p.bought_count || 0,
     deal: p.deal || null, rating: rating, comment_total: p.comment_total || 0,
     now_free: !!p.now_free, announce: p.announce || '',
@@ -268,7 +277,7 @@ console.log('valid', processed, 'dead', dead, 'categories', catTree.size, 'brand
 console.log('reviews: own', revMap.size, '| series-matched', seriesMatched, '| brand-matched', brandMatched);
 
 /* ---------- index.json ---------- */
-fs.writeFileSync(path.join(DATA, 'index.json'), JSON.stringify({ v: 1, currency: 'VND', discount: DISCOUNT, rows: indexRows }));
+fs.writeFileSync(path.join(DATA, 'index.json'), JSON.stringify({ v: 2, currency: 'VND', price_mode: PRICE_MODE, discount: DISCOUNT, rows: indexRows }));
 console.log('index.json', (fs.statSync(path.join(DATA, 'index.json')).size / 1e6).toFixed(1), 'MB', indexRows.length, 'rows');
 
 /* ---------- buckets ---------- */
@@ -334,10 +343,10 @@ function toInternal(url, id) {
   return '/catalog';
 }
 
-/* 首页商品卡（价格统一走 6 折） */
+/* 首页商品卡（价格对齐源站） */
 function blockProduct(p) {
   const market = Number(p.market_price) || Number(p.price) || 0;
-  const sale = salePrice(market);
+  const sale = sourcePrice(p);
   const id = Number(p.id) || 0;
   return {
     id,

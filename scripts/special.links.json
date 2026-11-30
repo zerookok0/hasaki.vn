@@ -1,0 +1,13 @@
+{
+  "_说明": "把要放进首页「特惠专区」的源站商品链接填进 links。脚本会抓源站实时价，写入 data/special.json。",
+  "_支持格式": [
+    "https://hasaki.vn/ten-san-pham-12345.html",
+    "https://hasaki.vn/xxx-p12345.html",
+    "12345  (纯商品 ID 也可以)"
+  ],
+  "title": "ƯU ĐÃI ĐẶC BIỆT",
+  "sub": "Giá sốc mỗi ngày · Số lượng có hạn",
+  "hours": 8,
+  "max": 12,
+  "links": []
+}

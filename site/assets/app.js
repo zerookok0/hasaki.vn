@@ -8,7 +8,7 @@
   HS.config = {
     siteName: 'Hasaki.vn',
     currency: 'VND',
-    discount: 0.6,             // 全站按原标价 6 折
+    priceMode: 'source',       // 全站售价 = 源站售价（不再打折）；market_price 仅作划线价
     fbPixelId: '1004300515485069', // ← Facebook Pixel ID（站点侧唯一事件源；/bp 侧已关闭）
     pixel: { pageView: true, viewContent: true, addToCart: true, initiateCheckout: true, purchase: true },
     purchaseDedupeHours: 24,
@@ -40,12 +40,19 @@
     return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   };
 
-  /* 唯一算价入口：原标价 -> 6 折售价（整数越南盾，取整到 100） */
-  HS.salePrice = function (marketPrice) {
-    var m = Number(marketPrice) || 0;
-    if (m <= 0) return 0;
-    return Math.round((m * HS.config.discount) / 100) * 100;
+  /* 唯一算价入口：售价一律对齐源站
+   *   源站详情里 price = 实际售价、market_price = 划线价（原价）
+   *   数据构建时已把源站 price 写进 sale，这里三级兜底，任何情况都不再乘折扣 */
+  HS.priceOf = function (p) {
+    if (!p) return 0;
+    var s = Number(p.sale) || 0;
+    if (s > 0) return s;
+    var src = Number(p.price) || 0;
+    if (src > 0) return src;
+    return Number(p.market_price) || 0;
   };
+  /* 兼容旧调用点：传原价就返回原价（不再打折） */
+  HS.salePrice = function (marketPrice) { return Number(marketPrice) || 0; };
   HS.offPercent = function (market, sale) {
     if (!market || !sale || market <= sale) return 0;
     return Math.round((1 - sale / market) * 100);
@@ -104,7 +111,7 @@
       if (hit) hit.qty = Math.min(99, (Number(hit.qty) || 1) + qty);
       else items.push({
         id: p.id, name: p.name, brand: p.brandName || (p.brand && p.brand.name) || '',
-        img: p.img || (p.gallery && p.gallery[0]) || '', price: p.sale || HS.salePrice(p.market_price || p.price),
+        img: p.img || (p.gallery && p.gallery[0]) || '', price: HS.priceOf(p),
         market: p.market_price || p.price || 0, slug: p.slug || '', qty: qty,
       });
       HS.cart.write(items);
@@ -381,7 +388,7 @@
 
   /* ---------------- 卡片渲染 ---------------- */
   HS.cardHTML = function (p) {
-    var sale = p.sale || HS.salePrice(p.market_price);
+    var sale = HS.priceOf(p);
     var market = p.market_price || 0;
     var off = HS.offPercent(market, sale) || p.off || 0;
     var rating = p.rate || (p.rating && p.rating.avg) || 0;

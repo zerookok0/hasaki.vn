@@ -207,7 +207,37 @@ function countPurchaseCalls(dir) {
 }
 ok('全站只有 pixel.js 一处 Purchase 调用', countPurchaseCalls(siteDir) === 1, 'count=' + countPurchaseCalls(siteDir));
 
-/* ---------- 9. 已移除：安全页 / 促销弹窗（防回归） ---------- */
+/* ---------- 10. 价格对齐源站 + 特惠专区 ---------- */
+console.log('\n[10] 价格对齐源站 / 特惠专区');
+const idxFile = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'index.json'), 'utf8'));
+const rows = idxFile.rows || [];
+ok('index.json 标记 price_mode=source', idxFile.price_mode === 'source', String(idxFile.price_mode));
+ok('index.json 不再写折扣系数', Number(idxFile.discount) === 1, String(idxFile.discount));
+ok('商品行数 > 30000', rows.length > 30000, 'rows=' + rows.length);
+/* 售价必须 ≤ 划线价，且不再出现「market*0.6」这类整数关系 */
+let bad = 0, sixOff = 0, sample = 0;
+for (const r of rows) {
+  const sale = Number(r[4]) || 0, market = Number(r[3]) || 0;
+  if (!sale || !market) { bad++; continue; }
+  if (sale > market) bad++;
+  if (Math.round((market * 0.6) / 100) * 100 === sale && market !== sale) sixOff++;
+  sample++;
+}
+ok('全部售价 ≤ 划线价', bad === 0, 'bad=' + bad);
+ok('不再按 6 折算价（抽样命中率 < 1%）', sixOff / Math.max(sample, 1) < 0.01, sixOff + '/' + sample);
+ok('首页 HTML 含特惠专区 slot', /id="special-slot"/.test(await (await get('/')).text()));
+const spRes = await get('/data/special.json');
+ok('/data/special.json 200', spRes.status === 200, 'status=' + spRes.status);
+const sp = await spRes.json().catch(() => null);
+ok('特惠专区有商品', !!(sp && Array.isArray(sp.items) && sp.items.length > 0), sp ? 'n=' + sp.items.length : 'null');
+ok('特惠专区商品带源站价', !!(sp && sp.items.every((i) => Number(i.sale) > 0 && Number(i.market_price) > 0)));
+ok('特惠专区售价对齐源站（sale ≤ market）', !!(sp && sp.items.every((i) => Number(i.sale) <= Number(i.market_price) + 1)));
+ok('特惠专区带倒计时 endAt', !!(sp && Number(sp.endAt) > 0));
+const homeJs = fs.readFileSync(path.join(siteDir, 'assets', 'home.js'), 'utf8');
+ok('home.js 渲染特惠专区', /function special\(/.test(homeJs) && /special-slot/.test(homeJs));
+ok('home.js 拉取 special.json', /data\/special\.json/.test(homeJs));
+
+/* ---------- 11. 已移除：安全页 / 促销弹窗（防回归） ---------- */
 console.log('\n[9] 已移除的模块');
 ok('不存在安全页（/safe）', (await get('/safe')).status === 404);
 ok('不存在 safe.html', (await get('/safe.html')).status === 404);

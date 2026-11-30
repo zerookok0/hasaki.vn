@@ -5,13 +5,13 @@ import path from 'node:path';
 const ROOT = path.resolve(import.meta.dirname, '..');
 const RAW = path.join(ROOT, 'raw');
 const DATA = path.join(ROOT, 'data');
-const DISCOUNT = 0.6;
+const PRICE_MODE = 'source'; /* 价格对齐源站 */
 
 function slugify(s) {
   return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70) || 'khac';
 }
-const salePrice = (m) => (Number(m) > 0 ? Math.round((Number(m) * DISCOUNT) / 100) * 100 : 0);
+const sourcePrice = (p) => { const s = Number(p && p.price) || 0; const m = Number(p && p.market_price) || 0; return s > 0 ? Math.round(s) : Math.round(m); };
 const load = (p, fb) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return fb; } };
 
 const cats = load(path.join(DATA, 'categories.json'), []);
@@ -47,7 +47,7 @@ function blockProduct(p) {
   const id = Number(p.id) || 0;
   return {
     id, name: p.name || '', brandName: (p.brand && p.brand.name) || '',
-    market_price: market, sale: salePrice(market), img: p.image || '',
+    market_price: market, sale: sourcePrice(p), img: p.image || '',
     cat: p.category_name || '',
     rate: (p.rating && p.rating.average) || 0,
     rateCount: (p.rating && p.rating.total) || 0,

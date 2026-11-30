@@ -39,7 +39,7 @@
   }
 
   function infoHTML(p) {
-    var sale = p.sale || HS.salePrice(p.market_price);
+    var sale = HS.priceOf(p);
     var market = p.market_price || 0;
     var off = HS.offPercent(market, sale);
     var save = Math.max(0, market - sale);
@@ -173,7 +173,7 @@
   }
 
   function miniRow(p) {
-    var sale = p.sale || HS.salePrice(p.market_price);
+    var sale = HS.priceOf(p);
     var off = HS.offPercent(p.market_price, sale);
     return '<a class="mini-card" href="/product?id=' + p.id + '">' +
       '<img loading="lazy" src="' + HS.esc(p.img || (p.gallery && p.gallery[0]) || '') + '" alt="">' +
@@ -185,7 +185,7 @@
 
   /* 移动端底部固定加购条 */
   function stickyHTML(p) {
-    var sale = p.sale || HS.salePrice(p.market_price);
+    var sale = HS.priceOf(p);
     return '<div class="pd-sticky" id="pd-sticky">' +
       '<div class="pd-sticky-p"><b>' + money(sale) + '</b><span>' + (p.market_price > sale ? money(p.market_price) : '') + '</span></div>' +
       '<button class="btn btn-orange" id="pd-add2" type="button">&#128722; GIỎ HÀNG</button>' +

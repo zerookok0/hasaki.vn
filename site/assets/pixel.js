@@ -176,14 +176,14 @@
       content_ids: [String(p.id)],
       content_name: p.name,
       content_category: p.cat || p.cat_name || '',
-      value: p.sale || HS.salePrice(p.market_price),
+      value: HS.priceOf(p),
       currency: HS.config.currency,
     });
   };
 
   PX.addToCart = function (p, qty) {
     if (!cfg().addToCart) return;
-    var price = p.sale || HS.salePrice(p.market_price || p.price);
+    var price = HS.priceOf(p);
     track('AddToCart', {
       content_type: 'product',
       content_ids: [String(p.id)],

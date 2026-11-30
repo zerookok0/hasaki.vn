@@ -30,7 +30,7 @@
   function parsePriceRows() {
     return all.map(function (r) {
       var p = HS.rowToProduct(r);
-      p.sale = p.sale || HS.salePrice(p.market_price);
+      p.sale = HS.priceOf(p);
       return p;
     });
   }

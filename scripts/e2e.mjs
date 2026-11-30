@@ -123,6 +123,36 @@ try {
   const heroImgs = await cdp.eval("document.querySelectorAll('#hero-slot img').length");
   ok('hero 图渲染', heroImgs >= 3, 'imgs=' + heroImgs);
 
+  /* 1b. 特惠专区 */
+  console.log('\n[1b] 特惠专区');
+  const spCells = await cdp.eval("document.querySelectorAll('#special-slot .sp-cell').length");
+  ok('特惠专区渲染卡片', spCells > 0, 'cells=' + spCells);
+  const spClock = await cdp.eval("(function(){var e=document.querySelector('[data-sp-h]');return e?e.textContent:''})()");
+  ok('特惠专区倒计时在跑', /^\d{2}$/.test(spClock), spClock);
+  const spAfterHero = await cdp.eval(`(function(){
+    var ids = [].slice.call(document.querySelectorAll('#home-main > *')).map(function(n){return n.id});
+    return ids.indexOf('quick-slot') < ids.indexOf('special-slot') && ids.indexOf('special-slot') < ids.indexOf('flash-slot');
+  })()`);
+  ok('特惠专区在快捷入口之后、Flash 之前', spAfterHero === true);
+  /* 特惠价必须等于源站售价（= 卡片上显示的现价），且 ≤ 划线价 */
+  const spPrice = await cdp.eval(`(async function(){
+    var r = await fetch('/data/special.json'); var d = await r.json();
+    var p = d.items[0];
+    var card = document.querySelector('#special-slot .sp-cell .price-now');
+    return JSON.stringify({ sale: p.sale, market: p.market_price, shown: card ? card.textContent : '' });
+  })()`);
+  let spP = {};
+  try { spP = JSON.parse(spPrice); } catch (e) {}
+  const shownNum = Number(String(spP.shown || '').replace(/[^\d]/g, ''));
+  ok('特惠价与源站售价一致', shownNum === Number(spP.sale), spP.shown + ' vs ' + spP.sale);
+  ok('特惠价 ≤ 划线价', Number(spP.sale) <= Number(spP.market), spP.sale + '/' + spP.market);
+  await cdp.eval("(function(){var b=document.querySelector('#special-slot [data-buy]');if(b)b.click();})()");
+  await sleep(500);
+  const spCart = await cdp.eval("(function(){try{return HS.cart.count()}catch(e){return -1}})()");
+  ok('特惠专区「Mua ngay」可加购', spCart === 1, 'count=' + spCart);
+  await cdp.eval("(function(){try{HS.cart.clear()}catch(e){}})()");
+  await sleep(200);
+
   /* 2. 商品页 */
   console.log('\n[2] 商品页');
   const pid = await cdp.eval("(async()=>{const r=await fetch('/data/index.json');const j=await r.json();const row=j.rows.find(x=>x[5])||j.rows[0];return row[0];})()");
@@ -136,7 +166,19 @@ try {
   const title = await cdp.eval("document.querySelector('.pd-title') ? document.querySelector('.pd-title').textContent : ''");
   ok('商品标题渲染', !!title, title.slice(0, 40));
   const nowPrice = await cdp.eval("document.querySelector('.pd-price .now') ? document.querySelector('.pd-price .now').textContent : ''");
-  ok('六折价渲染', /₫/.test(nowPrice), nowPrice);
+  ok('价格渲染', /₫/.test(nowPrice), nowPrice);
+  /* 售价必须与源站一致：与 index.json 里的 sale 对齐，且 ≤ 划线价 */
+  const priceChk = await cdp.eval(`(async function(){
+    var r = await fetch('/data/index.json'); var j = await r.json();
+    var row = j.rows.find(function(x){return String(x[0])==='${pid}'});
+    var now = document.querySelector('.pd-price .now');
+    return JSON.stringify({ sale: row?row[4]:0, market: row?row[3]:0, shown: now?now.textContent:'' });
+  })()`);
+  let pc = {};
+  try { pc = JSON.parse(priceChk); } catch (e) {}
+  const nowNum = Number(String(pc.shown || '').replace(/[^\d]/g, ''));
+  ok('详情页售价等于源站售价', nowNum === Number(pc.sale), pc.shown + ' vs ' + pc.sale);
+  ok('详情页售价 ≤ 划线价', Number(pc.sale) <= Number(pc.market) + 1, pc.sale + '/' + pc.market);
   const pv = await cdp.eval("(function(){try{return HS.pixel.state().fired}catch(e){return 'err'}})()");
   ok('HS.pixel 可用', pv !== 'err');
 

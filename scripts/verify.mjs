@@ -233,6 +233,30 @@ ok('特惠专区有商品', !!(sp && Array.isArray(sp.items) && sp.items.length 
 ok('特惠专区商品带源站价', !!(sp && sp.items.every((i) => Number(i.sale) > 0 && Number(i.market_price) > 0)));
 ok('特惠专区售价对齐源站（sale ≤ market）', !!(sp && sp.items.every((i) => Number(i.sale) <= Number(i.market_price) + 1)));
 ok('特惠专区带倒计时 endAt', !!(sp && Number(sp.endAt) > 0));
+/* 引流款 6 折：划线价 = 源站售价，售价 = round(源站售价 × discount / 100) × 100 */
+const spDisc = sp && Number(sp.discount) > 0 ? Number(sp.discount) : 1;
+ok('特惠专区折扣配置为 0.6', Math.abs(spDisc - 0.6) < 1e-9, String(spDisc));
+ok('特惠专区划线价 = 源站售价',
+  !!(sp && sp.items.every((i) => Number(i.market_price) === Number(i.source_price))), '');
+ok('特惠专区售价 = 源站售价 × 0.6（取整到 100）',
+  !!(sp && sp.items.every((i) => Number(i.sale) === Math.round((Number(i.source_price) * 0.6) / 100) * 100)), '');
+/* 数据分片里这 5 个 SKU 也必须是特惠价（详情页/购物车/结账一致） */
+const spRows = (sp ? sp.items : []).map((i) => rows.find((r) => String(r[0]) === String(i.id))).filter(Boolean);
+ok('特惠 SKU 已进入商品索引', spRows.length === (sp ? sp.items.length : 0), spRows.length + '/' + (sp ? sp.items.length : 0));
+ok('索引内特惠 SKU 售价与专区一致',
+  spRows.length > 0 && spRows.every((r, k) => Number(r[4]) === Number(sp.items[k].sale) && Number(r[3]) === Number(sp.items[k].market_price)), '');
+/* 详情分片：sale / price / is_special 一致 */
+let spDetailOk = 0, spDetailBad = [];
+for (const it of (sp ? sp.items : [])) {
+  const bk = path.join(ROOT, 'data', 'p', Math.floor(it.id / 500) + '.json');
+  try {
+    const b = JSON.parse(fs.readFileSync(bk, 'utf8'));
+    const d = b[String(it.id)];
+    if (d && Number(d.sale) === Number(it.sale) && Number(d.price) === Number(it.sale) && d.is_special === true) spDetailOk++;
+    else spDetailBad.push(it.id + ':' + (d ? d.sale + '/' + d.price + '/' + d.is_special : 'missing'));
+  } catch (e) { spDetailBad.push(it.id + ':read'); }
+}
+ok('详情分片特惠价一致且标记 is_special', spDetailBad.length === 0, spDetailBad.join(','));
 const homeJs = fs.readFileSync(path.join(siteDir, 'assets', 'home.js'), 'utf8');
 ok('home.js 渲染特惠专区', /function special\(/.test(homeJs) && /special-slot/.test(homeJs));
 ok('home.js 拉取 special.json', /data\/special\.json/.test(homeJs));

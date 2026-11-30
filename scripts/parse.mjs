@@ -70,6 +70,13 @@ function sourcePrice(p) {
   return Math.round(m);
 }
 
+/* ---------- 特惠引流款覆盖表（由 scripts/special.mjs 生成） ----------
+ *   命中 SKU 的站内售价改为专属折扣价，划线价改为源站售价
+ *   —— 保证重跑 parse 后详情页/购物车/结账依旧是特惠价，不会被源站价冲掉 */
+let SPECIAL = {};
+try { SPECIAL = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'special.override.json'), 'utf8')); } catch (e) { SPECIAL = {}; }
+console.log('special override skus:', Object.keys(SPECIAL).length);
+
 function mkdirs() {
   ['p', 'rv', 'cat'].forEach((d) => fs.mkdirSync(path.join(DATA, d), { recursive: true }));
 }
@@ -150,8 +157,16 @@ for (const f of files) {
   try { p = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch (e) { continue; }
   if (!p || p.dead) { dead++; continue; }
 
-  const market = Number(p.market_price) || Number(p.price) || 0;
-  const sale = sourcePrice(p);
+  const marketBase = Number(p.market_price) || Number(p.price) || 0;
+  let sale = sourcePrice(p);
+  let market = marketBase;
+  /* 特惠引流款：售价/划线价按覆盖表改写 */
+  const ov = SPECIAL[String(p.id)];
+  const isSpecial = !!ov;
+  if (ov) {
+    market = Number(ov.market_price) || marketBase;
+    sale = Number(ov.sale) || sale;
+  }
   if (!market || !sale) { dead++; continue; }
   /* 源站用 99999999.9999 标记「赠品/不单卖」，这类不能当正常商品卖 */
   if (market >= 99999999 || sale >= 99999999) { dead++; continue; }
@@ -217,6 +232,8 @@ for (const f of files) {
     brand: p.brand ? { name: p.brand.name, image: p.brand.image || '' } : null,
     market_price: market, sale, price: sale,
     discount_percent: Number(p.discount_percent) || (market > sale ? Math.round((1 - sale / market) * 100) : 0),
+    is_special: isSpecial,
+    source_price: isSpecial ? (Number(ov.market_price) || market) : undefined,
     quantity: p.quantity || 0, bought_count: p.bought_count || 0,
     deal: p.deal || null, rating: rating, comment_total: p.comment_total || 0,
     now_free: !!p.now_free, announce: p.announce || '',

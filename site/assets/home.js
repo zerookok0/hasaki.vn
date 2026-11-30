@@ -99,6 +99,14 @@
         }).join('') + '</div>' +
       '</div>';
 
+    /* 列数跟随商品数（5 款就 5 列，不留空位）；响应式在 CSS 里覆盖 */
+    var grid = HS.q('.sp-grid', el);
+    if (grid) {
+      var cols = Math.max(1, Math.min(items.length, 6));
+      grid.style.setProperty('--sp-cols', String(cols));
+      if (cols <= 3) grid.style.setProperty('gap', '10px');
+    }
+
     /* 引流位图片必须立刻出，不走 lazy */
     HS.qa('#special-slot .card-media img').forEach(function (img) {
       img.setAttribute('loading', 'eager');

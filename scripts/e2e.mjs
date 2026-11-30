@@ -134,18 +134,29 @@ try {
     return ids.indexOf('quick-slot') < ids.indexOf('special-slot') && ids.indexOf('special-slot') < ids.indexOf('flash-slot');
   })()`);
   ok('特惠专区在快捷入口之后、Flash 之前', spAfterHero === true);
-  /* 特惠价必须等于源站售价（= 卡片上显示的现价），且 ≤ 划线价 */
+  /* 特惠价 = 源站售价 × discount（默认 6 折），卡片现价 / 划线价 / 角标都要对 */
   const spPrice = await cdp.eval(`(async function(){
     var r = await fetch('/data/special.json'); var d = await r.json();
     var p = d.items[0];
-    var card = document.querySelector('#special-slot .sp-cell .price-now');
-    return JSON.stringify({ sale: p.sale, market: p.market_price, shown: card ? card.textContent : '' });
+    var cell = document.querySelector('#special-slot .sp-cell');
+    var q = function(s){ var e = cell && cell.querySelector(s); return e ? e.textContent : ''; };
+    return JSON.stringify({
+      sale: p.sale, market: p.market_price, source: p.source_price, discount: d.discount,
+      shown: q('.price-now'), shownOld: q('.price-old'), tag: q('.sp-tag'), count: d.items.length
+    });
   })()`);
   let spP = {};
   try { spP = JSON.parse(spPrice); } catch (e) {}
-  const shownNum = Number(String(spP.shown || '').replace(/[^\d]/g, ''));
-  ok('特惠价与源站售价一致', shownNum === Number(spP.sale), spP.shown + ' vs ' + spP.sale);
-  ok('特惠价 ≤ 划线价', Number(spP.sale) <= Number(spP.market), spP.sale + '/' + spP.market);
+  const numOf = (s) => Number(String(s || '').replace(/[^\d]/g, ''));
+  ok('特惠价与专区配置一致', numOf(spP.shown) === Number(spP.sale), spP.shown + ' vs ' + spP.sale);
+  ok('特惠价 = 源站价 × 0.6（取整到 100）',
+    Number(spP.sale) === Math.round((Number(spP.source) * 0.6) / 100) * 100,
+    spP.sale + ' vs ' + Math.round((Number(spP.source) * 0.6) / 100) * 100);
+  ok('划线价 = 源站售价', Number(spP.market) === Number(spP.source), spP.market + '/' + spP.source);
+  ok('划线价高于现价', Number(spP.market) > Number(spP.sale), spP.market + ' > ' + spP.sale);
+  ok('角标显示 TIẾT KIỆM 40%', /40\s*%/.test(String(spP.tag)), String(spP.tag).slice(0, 30));
+  const spCols = await cdp.eval("getComputedStyle(document.querySelector('#special-slot .sp-grid')).gridTemplateColumns.split(' ').length");
+  ok('特惠网格列数 = 商品数（不留空位）', spCols === Math.min(Number(spP.count) || 6, 6), 'cols=' + spCols + ' n=' + spP.count);
   await cdp.eval("(function(){var b=document.querySelector('#special-slot [data-buy]');if(b)b.click();})()");
   await sleep(500);
   const spCart = await cdp.eval("(function(){try{return HS.cart.count()}catch(e){return -1}})()");

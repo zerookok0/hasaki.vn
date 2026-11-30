@@ -1,13 +1,20 @@
 {
-  "_说明": "把要放进首页「特惠专区」的源站商品链接填进 links。脚本会抓源站实时价，写入 data/special.json。",
+  "_说明": "首页「特惠专区」引流款。填源站商品链接，discount 为本站相对源站售价的折扣（0.6 = 6 折）。",
   "_支持格式": [
-    "https://hasaki.vn/ten-san-pham-12345.html",
+    "https://hasaki.vn/san-pham/xxx-12345.html",
     "https://hasaki.vn/xxx-p12345.html",
     "12345  (纯商品 ID 也可以)"
   ],
   "title": "ƯU ĐÃI ĐẶC BIỆT",
-  "sub": "Giá sốc mỗi ngày · Số lượng có hạn",
+  "sub": "Giảm 40% · Số lượng có hạn",
+  "discount": 0.6,
   "hours": 8,
   "max": 12,
-  "links": []
+  "links": [
+    "https://hasaki.vn/san-pham/nuoc-hoa-hong-khong-mui-klairs-danh-cho-da-nhay-cam-180ml-65994.html",
+    "https://hasaki.vn/san-pham/nuoc-tay-trang-tuoi-mat-l-oreal-3-in-1-danh-cho-da-dau-da-hon-hop-400ml-19325.html",
+    "https://hasaki.vn/san-pham/sua-rua-mat-cerave-sach-sau-cho-da-thuong-den-da-dau-473ml-102959.html",
+    "https://hasaki.vn/san-pham/bo-goi-xa-l-oreal-giam-gay-rung-toc-giup-toc-chac-khoe-440mlx2-185740.html",
+    "https://hasaki.vn/san-pham/kem-duong-la-roche-posay-giup-phuc-hoi-da-da-cong-dung-40ml-106681.html"
+  ]
 }

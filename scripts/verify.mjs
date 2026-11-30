@@ -58,6 +58,8 @@ ok('页面无 <base> 标签', !/<base\b/i.test(coText));
 ok('无 Service Worker 注册', !/serviceWorker\s*\.\s*register/.test(coText));
 ok('页面无验证码', !/(turnstile|recaptcha|hcaptcha|grecaptcha)/i.test(coText));
 ok('结账页只有卡支付（无 COD 选项）', !/data-pay="cod"|Thanh toán khi nhận hàng|value="cod"/i.test(coText));
+ok('结账页含电话字段（name=phone / type=tel）', /id="t-phone"[^>]*name="phone"[^>]*type="tel"/.test(coText) || /name="phone"[^>]*type="tel"/.test(coText));
+ok('电话字段带 autocomplete=tel', /id="t-phone"[^>]*autocomplete="tel"/.test(coText));
 ok('lang 为 vi', /<html lang="vi"/.test(coText));
 
 /* ---------- 3. /bp/ 资源（§2） ---------- */
@@ -76,7 +78,8 @@ ok('config logtype=cc', cfg.logtype === 'cc');
 ok('config allow_direct=false', cfg.allow_direct === false);
 ok('config submit_url=/api/checkout', cfg.submit_url === '/api/checkout');
 ok('config cart_url=/api/cart', cfg.cart_url === '/api/cart');
-ok('config pixel_enabled=false（由站点打 Purchase，防双计）', cfg.pixel_enabled === false);
+ok('config 不再含像素开关（20261128c 起 connector 已移除像素逻辑）',
+  !('pixel_enabled' in cfg) && !('pixel_platforms' in cfg) && !('pixel_event' in cfg));
 
 /* ---------- 4. 数据接口（§5 / §6） ---------- */
 console.log('\n[4] 接口');
@@ -173,7 +176,7 @@ ok('Purchase 带去重 eventID', /eventID/.test(px));
 ok('站点含 PageView', /'PageView'/.test(px));
 ok('站点含 ViewContent/AddToCart/InitiateCheckout', /ViewContent/.test(px) && /AddToCart/.test(px) && /InitiateCheckout/.test(px));
 const bpCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'bp/config.json'), 'utf8'));
-ok('bp 侧 purchase 关闭（pixel_enabled=false）', bpCfg.pixel_enabled === false);
+ok('bp 侧不再内置像素（无 pixel_enabled 字段）', !('pixel_enabled' in bpCfg));
 
 /* 像素 ID 与防双计 */
 const pidMatch = app.match(/fbPixelId:\s*'([^']*)'/);

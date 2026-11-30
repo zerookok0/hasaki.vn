@@ -72,6 +72,7 @@
     try {
       var u = JSON.parse(localStorage.getItem('hs_profile') || '{}');
       if (u.name) { var n = HS.q('#t-name'); if (n && !n.value) n.value = u.name; }
+      if (u.phone) { var p = HS.q('#t-phone'); if (p && !p.value) p.value = u.phone; }
       if (u.email) { var e = HS.q('#t-email'); if (e && !e.value) e.value = u.email; }
       if (u.addr) { var a = HS.q('#t-addr'); if (a && !a.value) a.value = u.addr; }
       if (u.city) { var ci = HS.q('#t-city'); if (ci && !ci.value) ci.value = u.city; }
@@ -79,11 +80,28 @@
     } catch (e) {}
   }
 
+  /* 电话：只允许数字 / + / 空格 / 括号 / 连字符；越南本地号码补 0 */
+  function normalizePhone() {
+    var el = HS.q('#t-phone');
+    if (!el) return '';
+    var v = String(el.value || '').replace(/[^\d+]/g, '');
+    if (/^[1-9]\d{8}$/.test(v)) v = '0' + v;
+    el.value = v;
+    return v;
+  }
+
   function boot() {
     HS.mountChrome('');
     prefill();
     paint();
     document.addEventListener('hs:cart-change', paint);
+
+    /* 电话格式规范化（connector 的 collectBilling 会按 name="phone" 取值） */
+    var phone = HS.q('#t-phone');
+    if (phone) {
+      phone.addEventListener('blur', normalizePhone);
+      phone.addEventListener('change', normalizePhone);
+    }
 
     /* 支付方式切换只影响视觉，卡表单始终在首屏（契约 §4.2） */
     HS.qa('.pay-opt').forEach(function (o) {

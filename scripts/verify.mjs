@@ -204,29 +204,16 @@ function countPurchaseCalls(dir) {
 }
 ok('全站只有 pixel.js 一处 Purchase 调用', countPurchaseCalls(siteDir) === 1, 'count=' + countPurchaseCalls(siteDir));
 
-/* ---------- 9. 国家安全页（cloaking） ---------- */
-console.log('\n[9] 国家安全页');
-const safeRes = await get('/safe');
-const safeText = await safeRes.text();
-ok('/safe 可访问', safeRes.status === 200);
-ok('安全页无品牌字样', !/Hasaki/i.test(safeText), 'contains brand=' + /Hasaki/i.test(safeText));
-ok('安全页自包含（不引站点脚本/样式）', !/\/assets\/(app|pixel|home|promo)\.js/.test(safeText) && !/\/assets\/base\.css/.test(safeText));
-ok('安全页 noindex', /noindex/i.test(safeText));
-ok('安全页是通用电商展示页', /Shop by category|ESSENTIALS/i.test(safeText));
-ok('安全页无品牌', !/Hasaki/i.test(safeText));
-ok('安全页不含信用卡/支付字段字样',
-  !/(credit\s*card|debit\s*card|payment\s*card|card\s*number|cvv|信用卡|银行卡|checkout)/i.test(safeText));
+/* ---------- 9. 已移除：安全页 / 促销弹窗（防回归） ---------- */
+console.log('\n[9] 已移除的模块');
+ok('不存在安全页（/safe）', (await get('/safe')).status === 404);
+ok('不存在 safe.html', (await get('/safe.html')).status === 404);
+ok('不存在 promo.js', (await get('/assets/promo.js')).status === 404);
 const mw = fs.readFileSync(path.join(ROOT, 'functions/_middleware.js'), 'utf8');
-ok('中间件按国家分流', /cf\.country/.test(mw) && /'VN'/.test(mw));
-ok('非越南返回安全页而非跳转', /status:\s*200/.test(mw) && /SAFE_ASSET/.test(mw));
-const safeUs = await get('/?__country=US');
-const safeUsText = await safeUs.text();
-ok('非 VN 访问首页得到安全页', /Terms of Service/.test(safeUsText) && !/Hasaki\.vn - Mỹ phẩm/i.test(safeUsText));
-ok('爬虫 UA 也被拦截', (await (await get('/?__ua=facebookexternalhit/1.1')).text()).indexOf('Terms of Service') !== -1);
-ok('非 VN 访问 /api 也得到安全页', (await (await get('/api/cart?__country=US')).text()).indexOf('"currency"') === -1);
-ok('非 VN 访问 /data 也得到安全页', (await (await get('/data/index.json?__country=US')).text()).indexOf('"rows"') === -1);
-const vnHome = await (await get('/')).text();
-ok('越南（默认）访问首页仍是正式站', /Hasaki\.vn - Mỹ phẩm/i.test(vnHome));
+ok('中间件不再做国家分流', !/cf\.country/.test(mw) && !/SAFE_ASSET/.test(mw));
+const homeHtml = await (await get('/')).text();
+ok('页面不加载 promo.js', !/assets\/promo\.js/.test(homeHtml));
+ok('页面不加载弹窗样式', !/hs-promo/.test(homeHtml));
 
 console.log(`\n[verify] pass=${pass} fail=${fail}`);
 if (fail) { console.log('FAILURES:'); fails.forEach((f) => console.log('  -', f)); process.exit(1); }

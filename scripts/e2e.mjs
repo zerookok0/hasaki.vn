@@ -311,32 +311,16 @@ try {
   const cardVisible = await cdp.eval("(function(){const el=document.getElementById('bp-card-number');const r=el.getBoundingClientRect();return r.width>0&&r.top>=0&&r.top<window.innerHeight*3})()");
   ok('卡号输入框在首屏附近', cardVisible === true);
 
-  /* 15. 促销弹窗（桌面 + 移动双端） */
-  console.log('\n[15] 促销弹窗');
+  /* 15. 已移除：促销弹窗（防回归） */
+  console.log('\n[15] 已移除的模块');
   await cdp.goto(BASE + '/');
-  await sleep(300);
-  await cdp.eval("(function(){try{HS.promo.reset()}catch(e){}})()");
-  await cdp.goto(BASE + '/');
-  let popup = false;
-  for (let i = 0; i < 30; i++) { await sleep(200); if (await cdp.eval("!!document.getElementById('hs-promo-mask')")) { popup = true; break; } }
-  ok('首页自动弹出', popup === true);
-  const popupInfo = await cdp.eval("(function(){var el=document.querySelector('.hs-promo');if(!el)return '{}';var r=el.getBoundingClientRect();return JSON.stringify({w:Math.round(r.width),h:Math.round(r.height),inView:r.top>=0&&r.bottom<=innerHeight+2,clock:(document.querySelector('[data-clock]')||{}).textContent})})()");
-  let pi = {};
-  try { pi = JSON.parse(popupInfo); } catch (e) {}
-  ok('弹窗在视口内（375）', !!pi.w && pi.inView === true, popupInfo);
-  ok('倒计时格式 HH:MM:SS', /^\d{2}:\d{2}:\d{2}$/.test((pi.clock || '').trim()), pi.clock);
-  const ctaText = await cdp.eval("(document.querySelector('[data-promo-cta]')||{}).textContent");
-  ok('CTA 存在', /Mua ngay/.test(ctaText || ''), ctaText);
-  await cdp.eval("document.querySelector('.hs-promo-close').click()");
-  await sleep(500);
-  const closed = await cdp.eval("!document.getElementById('hs-promo-mask')");
-  ok('关闭后移除', closed === true);
-  const remembered = await cdp.eval("(function(){try{return !!localStorage.getItem('hs_promo_closed_at')}catch(e){return false}})()");
-  ok('关闭记忆已写入', remembered === true);
-  await cdp.goto(BASE + '/');
-  await sleep(2200);
-  const notAgain = await cdp.eval("!document.getElementById('hs-promo-mask')");
-  ok('刷新后不再弹（ttl 内）', notAgain === true);
+  await sleep(1500);
+  const noPopup = await cdp.eval("!document.getElementById('hs-promo-mask') && !document.querySelector('.hs-promo')");
+  ok('首页不再弹出促销弹窗', noPopup === true);
+  const noPromoScript = await cdp.eval("!document.querySelector('script[src*=\"promo.js\"]')");
+  ok('页面不再加载 promo.js', noPromoScript === true);
+  const noSafe = await cdp.eval("(async()=>{const r=await fetch('/safe');return r.status===404})()");
+  ok('/safe 已下线（404）', noSafe === true);
   await cdp.send('Emulation.clearDeviceMetricsOverride');
 } catch (e) {
   fail++;

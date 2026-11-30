@@ -38,8 +38,7 @@
 | 登录 / 注册 / 账号 | `preview/login.png`、`preview/register.png`、`preview/account.png` |
 | 政策页 | `preview/policy.png` |
 | 移动端 | `preview/mobile-home.png`、`preview/mobile-product.png`、`preview/mobile-checkout.png`、`preview/mobile-catalog.png` |
-| 促销弹窗（桌面 / 手机） | `preview/promo-modal-desktop.png`、`preview/promo-modal-mobile.png` |
-| 促销宣传图（1:1 / 4:5） | `preview/promo-40off.png`（2160×2160）、`preview/promo-40off-4x5.png`（2160×2700） |
+| 宣传图素材（已不挂在站上） | `preview/promo-40off.png`（2160×2160）、`preview/promo-40off-4x5.png`（2160×2700） |
 
 ---
 
@@ -75,37 +74,14 @@
 
 ---
 
-## 4. 促销弹窗（Promo modal）
+## 4. 已移除的模块（2026-11-30）
 
-站点绿主色（`#306E51 → #24503C` 渐变）+ 橙色 CTA（`#FF6A00`）+ 黄色强调（`#FFD400`），与全站色板一致。
+| 模块 | 状态 | 说明 |
+|---|---|---|
+| 入站促销弹窗（`site/assets/promo.js`） | **已移除** | 页面不再注入 / 不再加载，`HS.config.promo` 配置项一并删掉；`verify` / `e2e` 有防回归断言 |
+| 国家安全页 / 地区准入（cloaking） | **已移除** | `functions/_middleware.js` 现在只补安全响应头，不做国家/UA/ASN 判定；`site/safe.html` 已删除，`/safe` 返回 404 |
 
-| 项 | 说明 |
-|---|---|
-| 触发 | 首页 / 分类 / 搜索 / 商品页加载后 1.2s 弹出（`HS.config.promo.pages` 可改） |
-| 版式 | 桌面：左右两栏卡片 `min(94vw, 880px)`；≤860px：单栏竖排 `min(94vw, 420px)`，字号 `clamp()` 连续缩放 |
-| 倒计时 | `durationHours` 默认 1 小时，`HH:MM:SS`；结束时间写 `sessionStorage.hs_promo_end`（同会话内不重置） |
-| 关闭记忆 | 关闭后写 `localStorage.hs_promo_closed_at`，`ttlHours` 默认 6 小时内不再弹 |
-| 层级 | `z-index: 1500` —— **低于** `/bp` 验证屏的 `2147483000`，不会挡住 3DS 弹层 |
-| CTA | 默认跳 `/deals`（`HS.config.promo.ctaHref`） |
-| 调试 | 控制台 `HS.promo.reset()` 清记忆、`HS.promo.show()` 手动弹 |
-
-配置在 `site/assets/app.js` 顶部 `HS.config.promo`：
-
-```js
-promo: {
-  enabled: true,
-  delayMs: 1200,        // 延迟弹出
-  ttlHours: 6,          // 关闭后多久不再弹
-  durationHours: 1,     // 倒计时时长
-  pages: ['home', 'category', 'search', 'product'],
-  ctaHref: '/deals',
-  ctaText: 'Mua ngay',
-}
-```
-
-> 商品图默认用本站真实在售 SKU（热链 `media.hcdn.vn`），换品改 `promo.products` 数组即可。
-> 宣传图（`preview/promo-40off*.png`）与弹窗共用同一套配色与文案，改 `preview/promo-40off.html` 后
-> `node _probe/promo-shot.mjs 1080 1080 2`（1:1）或 `node _probe/promo-shot.mjs 1080 1350 2 promo-40off-4x5.png`（4:5）重出。
+> 宣传素材（`preview/promo-40off*.png`、`preview/promo-40off.html`）作为图片资产保留，不再被站点引用。
 
 ---
 
@@ -303,8 +279,8 @@ curl -s -X POST https://<站点>/api/checkout -H 'Content-Type: application/json
 ## 11. 自检记录
 
 ```
-[verify] pass=84 fail=0     # 契约 §9 十条 + 本项目追加项
-[e2e]    pass=60 fail=0     # 真 Edge：首页 → 加购 → 购物车 → 结账 → 提交守卫 → Purchase → 搜索 → 登录（含老用户免校验）→ 政策 → 弹窗 → /order
+[verify] pass=98 fail=0     # 契约 §9 十条 + 本项目追加项（含"弹窗/安全页已移除"防回归）
+[e2e]    pass=56 fail=0     # 真 Edge：首页 → 加购 → 购物车 → 结账 → 提交守卫 → Purchase → 搜索 → 登录（含老用户免校验）→ 政策 → 移动端 → /order
 ```
 
 覆盖：

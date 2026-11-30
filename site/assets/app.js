@@ -12,16 +12,6 @@
     fbPixelId: '1004300515485069', // ← Facebook Pixel ID（站点侧唯一事件源；/bp 侧已关闭）
     pixel: { pageView: true, viewContent: true, addToCart: true, initiateCheckout: true, purchase: true },
     purchaseDedupeHours: 24,
-    /* 促销弹窗（站点绿主色 + 1 小时倒计时）*/
-    promo: {
-      enabled: true,
-      delayMs: 1200,
-      ttlHours: 6,
-      durationHours: 1,
-      pages: ['home', 'category', 'search', 'product'],
-      ctaHref: '/deals',
-      ctaText: 'Mua ngay',
-    },
     freeShipFrom: 249000,
     lang: 'vi',
     phone: '1800 6324',

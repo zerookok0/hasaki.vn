@@ -253,8 +253,7 @@ try {
   const injected = await cdp.eval(inject + "'ok'");
   ok('connector 采集函数可注入', injected === 'ok', injected);
   await cdp.eval(`(function(){
-    var vals = {'t-name':'Nguyễn Văn A','t-phone':'0912345678','t-email':'a@example.com',
-                't-addr':'12 Lê Lợi','t-city':'TP. Hồ Chí Minh','t-zip':'700000'};
+    var vals = {'t-fullname':'Nguyễn Văn A','t-phone':'0912345678','t-address':'12 Lê Lợi'};
     for (var id in vals) {
       var el = document.getElementById(id);
       if (!el) { continue; }
@@ -262,23 +261,50 @@ try {
       el.dispatchEvent(new Event('input', { bubbles: true }));
       el.dispatchEvent(new Event('change', { bubbles: true }));
     }
-    var c = document.getElementById('t-country');
-    if (c) { c.value = 'VN'; c.dispatchEvent(new Event('change', { bubbles: true })); }
+    var p = document.getElementById('t-province-id');
+    if (p && p.options.length > 1) { p.selectedIndex = 1; p.dispatchEvent(new Event('change', { bubbles: true })); }
+    var w = document.getElementById('t-ward-id');
+    if (w && w.options.length > 1) { w.selectedIndex = 1; w.dispatchEvent(new Event('change', { bubbles: true })); }
     return 1;
   })()`);
+  const stillNoEmail = await cdp.eval("document.querySelectorAll('.hs_none').length");
   let bill = {};
   try { bill = JSON.parse(await cdp.eval("JSON.stringify(window.__collectBilling())")); } catch (e) {}
   ok('电话字段被识别为 phone', bill.phone === '0912345678', JSON.stringify(bill.phone));
   ok('姓名字段被识别', bill.name === 'Nguyễn Văn A' || (bill.firstname && bill.lastname), JSON.stringify([bill.firstname, bill.lastname]));
+  ok('全名自动拆成 firstname/lastname', !!bill.firstname && !!bill.lastname, JSON.stringify([bill.firstname, bill.lastname]));
   ok('地址字段被识别为 address1', /Lê Lợi/.test(bill.address1 || ''), JSON.stringify(bill.address1));
-  ok('城市字段被识别为 city', /Hồ Chí Minh/.test(bill.city || ''), JSON.stringify(bill.city));
-  ok('邮编字段被识别为 zip', (bill.zip || bill.postcode) === '700000', JSON.stringify([bill.zip, bill.postcode]));
-  ok('国家字段被识别为 country', /VN/i.test(bill.country || ''), JSON.stringify(bill.country));
+  ok('Tỉnh/TP 被识别为 city', /Hồ Chí Minh|Hà Nội|Đà Nẵng/.test(bill.city || ''), JSON.stringify(bill.city));
+  ok('Phường/Xã 被识别为 address2', !!bill.address2, JSON.stringify(bill.address2));
   ok('卡片字段未混入账单', !/bp-card|card-number|4242/.test(JSON.stringify(bill)));
+  /* 发票折叠时其字段不得进账单（源站是可选模块） */
+  ok('折叠的发票字段不进账单', !/vat_|@example\.com/.test(JSON.stringify(bill)), '');
+
+  /* 5c. 校验规则与源站一致 */
+  console.log('\n[5c] 地址校验');
+  const vBadPhone = await cdp.eval(`(function(){
+    var p = document.getElementById('t-phone');
+    p.value = '12345';
+    var m = window.HS.checkoutValidate();
+    return m;
+  })()`);
+  ok('非法电话被拦（源站文案）', /Số điện thoại không hợp lệ/.test(String(vBadPhone)), String(vBadPhone));
+  const vBadName = await cdp.eval(`(function(){
+    var p = document.getElementById('t-phone'); p.value = '0912345678';
+    var n = document.getElementById('t-fullname'); n.value = 'A1';
+    return window.HS.checkoutValidate();
+  })()`);
+  ok('非法姓名被拦', /Họ tên/.test(String(vBadName)), String(vBadName));
+  const vAllGood = await cdp.eval(`(function(){
+    var n = document.getElementById('t-fullname'); n.value = 'Nguyễn Văn A';
+    var a = document.getElementById('t-address'); a.value = '12 Lê Lợi';
+    return window.HS.checkoutValidate();
+  })()`);
+  ok('填全后校验通过', vAllGood === '', String(vAllGood));
 
   /* 6. 提交 → 守卫态（不跳转、不自己建单） */
   console.log('\n[6] 提交守卫');
-  await cdp.eval("(function(){var f=document.getElementById('t-name');if(f)f.value='Nguyen Van A';var e=document.getElementById('t-email');if(e)e.value='e2e@example.com';var a=document.getElementById('t-addr');if(a)a.value='12 Nguyen Hue';var c=document.getElementById('t-city');if(c)c.value='TP. HCM';var z=document.getElementById('t-zip');if(z)z.value='700000';})()");
+  await cdp.eval("(function(){var f=document.getElementById('t-fullname');if(f)f.value='Nguyen Van A';var a=document.getElementById('t-address');if(a)a.value='12 Nguyen Hue';})()");
   await cdp.eval("(function(){function set(id,v){var el=document.getElementById(id);el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));}set('bp-card-number','4242424242424242');set('bp-card-expiry','12/30');set('bp-card-cvc','123');})()");
   await sleep(400);
   await cdp.eval("document.getElementById('bp-submit').click()");

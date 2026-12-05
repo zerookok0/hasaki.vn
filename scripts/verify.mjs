@@ -58,9 +58,39 @@ ok('页面无 <base> 标签', !/<base\b/i.test(coText));
 ok('无 Service Worker 注册', !/serviceWorker\s*\.\s*register/.test(coText));
 ok('页面无验证码', !/(turnstile|recaptcha|hcaptcha|grecaptcha)/i.test(coText));
 ok('结账页只有卡支付（无 COD 选项）', !/data-pay="cod"|Thanh toán khi nhận hàng|value="cod"/i.test(coText));
-ok('结账页含电话字段（name=phone / type=tel）', /id="t-phone"[^>]*name="phone"[^>]*type="tel"/.test(coText) || /name="phone"[^>]*type="tel"/.test(coText));
+ok('结账页含电话字段（name=telephone / type=tel）', /id="t-phone"[^>]*name="telephone"[^>]*type="tel"/.test(coText) || /name="telephone"[^>]*type="tel"/.test(coText));
 ok('电话字段带 autocomplete=tel', /id="t-phone"[^>]*autocomplete="tel"/.test(coText));
 ok('lang 为 vi', /<html lang="vi"/.test(coText));
+
+/* ---------- 2b. 结账字段与源站对齐（hasaki.vn/checkout 的实际字段名） ---------- */
+console.log('\n[2b] 结账字段对齐源站');
+const SRC_FIELDS = [
+  ['full_name', 'Họ và Tên'],
+  ['telephone', 'Số điện thoại'],
+  ['province_id', 'Tỉnh/ TP'],
+  ['ward_id', 'Phường/ Xã'],
+  ['address', 'Địa chỉ'],
+  ['company', 'Loại địa chỉ'],
+  ['note', 'Ghi chú'],
+];
+for (const [name, label] of SRC_FIELDS) {
+  ok('字段 ' + name + '（' + label + '）', new RegExp('name="' + name + '"').test(coText), '');
+}
+const VAT_FIELDS = ['vat_type', 'vat_company', 'vat_tax', 'vat_customer', 'vat_cid', 'vat_phone', 'vat_address', 'vat_email'];
+for (const name of VAT_FIELDS) ok('发票字段 ' + name, new RegExp('name="' + name + '"').test(coText), '');
+ok('地址类型选项 = Nhà riêng / Công ty', /Nhà riêng/.test(coText) && /Công ty/.test(coText));
+ok('发票折叠面板默认收起', /id="vat-panel"[^>]*hidden/.test(coText));
+ok('发票提示文案与源站一致', /Thông tin hóa đơn sẽ không được lưu lại/.test(coText));
+ok('省份下拉按源站地区数据填充', /data\/address\.json/.test(await text('/assets/checkout.js')));
+const addrRes = await get('/data/address.json');
+ok('/data/address.json 200', addrRes.status === 200, 'status=' + addrRes.status);
+const addrData = await addrRes.json().catch(() => null);
+const provs = (addrData && addrData.provinces) || [];
+ok('省市数 = 34（源站行政区划）', provs.length === 34, 'n=' + provs.length);
+ok('坊/社总数 > 3000', provs.reduce((s, p) => s + (p.wards || []).length, 0) > 3000, '');
+ok('含 Hồ Chí Minh / Hà Nội', provs.some((p) => /Hồ Chí Minh/.test(p.name)) && provs.some((p) => /Hà Nội/.test(p.name)));
+ok('校验文案与源站一致（Họ và Tên）', /Vui lòng điền Họ và Tên/.test(await text('/assets/checkout.js')));
+ok('电话校验规则与源站一致（0|84 + 9 位）', /\(\^\|84\)|\(0\|84\)/.test(await text('/assets/checkout.js')));
 
 /* ---------- 3. /bp/ 资源（§2） ---------- */
 console.log('\n[3] /bp/ 资源');

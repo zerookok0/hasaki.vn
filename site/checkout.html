@@ -54,42 +54,64 @@
     <div class="co-layout">
       <div>
         <form id="bp-form" novalidate autocomplete="on">
+
+          <!-- ============ 1. Địa chỉ nhận hàng（字段与源站结账页一致） ============ -->
           <div class="co-box">
-            <h2>Thông tin khách hàng</h2>
+            <h2>Địa chỉ nhận hàng</h2>
+
             <div class="form-grid-2">
-              <div class="field"><label for="t-name">Họ và tên</label>
-                <input id="t-name" name="name" autocomplete="name" placeholder="Nguyễn Văn A" required>
+              <div class="field">
+                <label for="t-fullname">Họ và Tên <i>*</i></label>
+                <input id="t-fullname" name="full_name" type="text" autocomplete="name"
+                       maxlength="50" placeholder="Nguyễn Văn A">
               </div>
-              <div class="field"><label for="t-phone">Số điện thoại</label>
-                <input id="t-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel"
-                       placeholder="09xx xxx xxx">
+              <div class="field">
+                <label for="t-phone">Số điện thoại <i>*</i></label>
+                <input id="t-phone" name="telephone" type="tel" inputmode="tel" autocomplete="tel"
+                       maxlength="12" placeholder="09xx xxx xxx">
               </div>
             </div>
-            <div class="field"><label for="t-email">Email</label>
-              <input id="t-email" name="email" type="email" autocomplete="email" placeholder="email@example.com" required>
-            </div>
-            <div class="field"><label for="t-addr">Địa chỉ nhận hàng</label>
-              <input id="t-addr" name="addr" autocomplete="address-line1" placeholder="Số nhà, tên đường" required>
-            </div>
+
             <div class="form-grid-2">
-              <div class="field"><label for="t-city">Thành phố / Tỉnh</label>
-                <input id="t-city" name="city" autocomplete="address-level2" placeholder="TP. Hồ Chí Minh" required>
+              <div class="field">
+                <label for="t-province-id">Tỉnh/ TP <i>*</i></label>
+                <select id="t-province-id" name="province_id" autocomplete="address-level1">
+                  <option value="">Chọn Tỉnh/ TP</option>
+                </select>
               </div>
-              <div class="field"><label for="t-zip">Mã bưu chính</label>
-                <input id="t-zip" name="zip" autocomplete="postal-code" placeholder="700000" required>
+              <div class="field">
+                <label for="t-ward-id">Phường/ Xã <i>*</i></label>
+                <select id="t-ward-id" name="ward_id" autocomplete="address-level3" disabled>
+                  <option value="">Chọn Phường/ Xã</option>
+                </select>
               </div>
             </div>
-            <div class="field"><label for="t-country">Quốc gia</label>
-              <select id="t-country" name="country" autocomplete="country">
-                <option value="VN">Việt Nam</option>
-                <option value="US">United States</option>
-                <option value="SG">Singapore</option>
-              </select>
+
+            <div class="field">
+              <label for="t-address">Địa chỉ <i>*</i></label>
+              <input id="t-address" name="address" type="text" autocomplete="address-line1"
+                     maxlength="100" placeholder="Số nhà, tên đường">
+              <div class="field-hint">Nhập địa chỉ (bao gồm Phường/ Xã, Tỉnh/Thành phố nếu có)</div>
+            </div>
+
+            <div class="field">
+              <label>Loại địa chỉ</label>
+              <div class="addr-type">
+                <label class="chip"><input type="radio" name="company" value="home" checked><span>Nhà riêng</span></label>
+                <label class="chip"><input type="radio" name="company" value="company"><span>Công ty</span></label>
+              </div>
+            </div>
+
+            <div class="field" style="margin-bottom:0">
+              <label for="t-note">Ghi chú</label>
+              <textarea id="t-note" name="note" maxlength="200"
+                        placeholder="Ví dụ: giao ngoài giờ hành chính"></textarea>
             </div>
           </div>
 
+          <!-- ============ 2. Hình thức thanh toán ============ -->
           <div class="co-box" style="margin-top:14px">
-            <h2>Phương thức thanh toán</h2>
+            <h2>Hình thức thanh toán</h2>
             <div class="pay-method">
               <label class="pay-opt on" data-pay="card" style="display:block">
                 <div class="center gap-8" style="margin-bottom:10px">
@@ -106,6 +128,68 @@
                 </div>
                 <div style="font-size:11.5px;color:#777;margin-top:8px">Thông tin thẻ được truyền an toàn tới cổng thanh toán. Hasaki không lưu số thẻ.</div>
               </label>
+            </div>
+          </div>
+
+          <!-- ============ 3. Thông tin xuất hóa đơn（可选，与源站一致） ============ -->
+          <div class="co-box" style="margin-top:14px">
+            <button type="button" class="vat-toggle" id="vat-toggle" aria-expanded="false" aria-controls="vat-panel">
+              <span>Thông tin xuất hóa đơn</span>
+              <span class="vat-caret" aria-hidden="true">&#9662;</span>
+            </button>
+            <div id="vat-panel" hidden>
+              <div class="field" style="margin-top:12px">
+                <label>Loại hóa đơn</label>
+                <div class="addr-type">
+                  <label class="chip"><input type="radio" name="vat_type" value="2" checked><span>Công ty</span></label>
+                  <label class="chip"><input type="radio" name="vat_type" value="1"><span>Cá nhân</span></label>
+                </div>
+              </div>
+
+              <div id="vat-company-fields">
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="vat-company">Tên công ty</label>
+                    <input id="vat-company" name="vat_company" type="text" maxlength="100" placeholder="Tên công ty">
+                  </div>
+                  <div class="field">
+                    <label for="vat-tax">Mã số thuế</label>
+                    <input id="vat-tax" name="vat_tax" type="text" maxlength="14" placeholder="Mã số thuế">
+                  </div>
+                </div>
+              </div>
+
+              <div id="vat-individual-fields" hidden>
+                <div class="field">
+                  <label for="vat-customer">Họ tên</label>
+                  <input id="vat-customer" name="vat_customer" type="text" maxlength="128" placeholder="Họ tên">
+                </div>
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="vat-cid">Số CCCD</label>
+                    <input id="vat-cid" name="vat_cid" type="text" inputmode="numeric" maxlength="12" placeholder="Số CCCD">
+                  </div>
+                  <div class="field">
+                    <label for="vat-phone">Số điện thoại</label>
+                    <input id="vat-phone" name="vat_phone" type="tel" inputmode="tel" maxlength="12" placeholder="Số điện thoại">
+                  </div>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="vat-address">Địa chỉ công ty</label>
+                <input id="vat-address" name="vat_address" type="text" maxlength="200"
+                       placeholder="Số nhà, tên đường">
+              </div>
+              <label class="vat-same"><input type="checkbox" id="vat-same-addr"><span>Sử dụng địa chỉ giao hàng</span></label>
+
+              <div class="field" style="margin-bottom:0">
+                <label for="vat-email">Email nhận hóa đơn</label>
+                <input id="vat-email" name="vat_email" type="text" aria-label="Email address"
+                       autocomplete="email" placeholder="Email nhận hóa đơn">
+              </div>
+
+              <div class="vat-note">Thông tin hóa đơn sẽ không được lưu lại.</div>
             </div>
           </div>
 

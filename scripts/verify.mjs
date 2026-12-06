@@ -62,6 +62,26 @@ ok('结账页含电话字段（name=phone / type=tel）', /id="t-phone"[^>]*name
 ok('电话字段带 autocomplete=tel', /id="t-phone"[^>]*autocomplete="tel"/.test(coText));
 ok('lang 为 vi', /<html lang="vi"/.test(coText));
 
+/* ---------- 2b. 越南填写习惯：地址下拉、无邮编/国家 ---------- */
+console.log('\n[2b] 越南式地址字段');
+ok('省市是下拉（id=t-city / name=city）', /<select id="t-city"[^>]*name="city"/.test(coText));
+ok('坊/社是下拉（id=t-ward / name=ward）', /<select id="t-ward"[^>]*name="ward"[^>]*disabled/.test(coText));
+ok('无邮编字段', !/name="zip"|name="postal|Mã bưu chính/.test(coText));
+ok('无国家选择字段', !/name="country"|Quốc gia/.test(coText));
+ok('地址为手填门牌号', /id="t-addr"[^>]*placeholder="Số nhà, tên đường"/.test(coText));
+ok('Email 标注为非必填', coText.indexOf('Email <span class="opt">') > 0 && /không bắt buộc/.test(coText));
+const addrRes = await get('/data/address.json');
+ok('/data/address.json 200', addrRes.status === 200, 'status=' + addrRes.status);
+const addrData = await addrRes.json().catch(() => null);
+const provs = (addrData && addrData.provinces) || [];
+ok('省市数 = 34', provs.length === 34, 'n=' + provs.length);
+ok('坊/社总数 > 3000', provs.reduce((s, p) => s + (p.wards || []).length, 0) > 3000, '');
+ok('含 Hồ Chí Minh / Hà Nội', provs.some((p) => /Hồ Chí Minh/.test(p.name)) && provs.some((p) => /Hà Nội/.test(p.name)));
+const ckJs = await text('/assets/checkout.js');
+ok('checkout.js 拉取 address.json', /data\/address\.json/.test(ckJs));
+ok('电话校验为越南规则（0|84 + 9 位）', /\(0\|84\)/.test(ckJs));
+ok('省市 → 坊/社 联动', /provinceByName/.test(ckJs) && /fillSelect\(ward/.test(ckJs));
+
 /* ---------- 3. /bp/ 资源（§2） ---------- */
 console.log('\n[3] /bp/ 资源');
 for (const p of [

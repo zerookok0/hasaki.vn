@@ -482,6 +482,14 @@ p { margin: 0; }
 .pay-method { display: flex; flex-direction: column; gap: 8px; }
 .pay-opt { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; font-size: 13px; cursor: pointer; }
 .pay-opt.on { border-color: var(--green); background: var(--green-050); }
+
+/* ---------- 结账页：地址下拉样式 ---------- */
+.field label .opt { font-weight: 400; color: var(--muted); font-size: 11.5px; }
+.field input.bad, .field select.bad, .field textarea.bad { border-color: var(--red); box-shadow: 0 0 0 3px rgba(208,2,27,.08); }
+.field select { appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 30px;
+  background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23888' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center; }
+.field select:disabled { background-color: #f6f7f7; color: #aaa; cursor: not-allowed; }
 .bp-card-fields { display: grid; grid-template-columns: 1fr 120px 90px; gap: 8px; }
 .bp-card-fields input { height: 42px; border: 1px solid var(--line); border-radius: 6px; padding: 0 12px; font-size: 14px; width: 100%; background: #fff; }
 

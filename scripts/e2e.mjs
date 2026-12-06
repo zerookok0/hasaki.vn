@@ -254,7 +254,7 @@ try {
   ok('connector 采集函数可注入', injected === 'ok', injected);
   await cdp.eval(`(function(){
     var vals = {'t-name':'Nguyễn Văn A','t-phone':'0912345678','t-email':'a@example.com',
-                't-addr':'12 Lê Lợi','t-city':'TP. Hồ Chí Minh','t-zip':'700000'};
+                't-addr':'12 Lê Lợi'};
     for (var id in vals) {
       var el = document.getElementById(id);
       if (!el) { continue; }
@@ -262,8 +262,10 @@ try {
       el.dispatchEvent(new Event('input', { bubbles: true }));
       el.dispatchEvent(new Event('change', { bubbles: true }));
     }
-    var c = document.getElementById('t-country');
-    if (c) { c.value = 'VN'; c.dispatchEvent(new Event('change', { bubbles: true })); }
+    var p = document.getElementById('t-city');
+    if (p && p.options.length > 1) { p.selectedIndex = 1; p.dispatchEvent(new Event('change', { bubbles: true })); }
+    var w = document.getElementById('t-ward');
+    if (w && w.options.length > 1) { w.selectedIndex = 1; w.dispatchEvent(new Event('change', { bubbles: true })); }
     return 1;
   })()`);
   let bill = {};
@@ -271,14 +273,48 @@ try {
   ok('电话字段被识别为 phone', bill.phone === '0912345678', JSON.stringify(bill.phone));
   ok('姓名字段被识别', bill.name === 'Nguyễn Văn A' || (bill.firstname && bill.lastname), JSON.stringify([bill.firstname, bill.lastname]));
   ok('地址字段被识别为 address1', /Lê Lợi/.test(bill.address1 || ''), JSON.stringify(bill.address1));
-  ok('城市字段被识别为 city', /Hồ Chí Minh/.test(bill.city || ''), JSON.stringify(bill.city));
-  ok('邮编字段被识别为 zip', (bill.zip || bill.postcode) === '700000', JSON.stringify([bill.zip, bill.postcode]));
-  ok('国家字段被识别为 country', /VN/i.test(bill.country || ''), JSON.stringify(bill.country));
+  ok('城市下拉被识别为 city', /Hồ Chí Minh|Hà Nội|Đà Nẵng/.test(bill.city || ''), JSON.stringify(bill.city));
+  ok('坊/社下拉被识别为 address2', !!bill.address2, JSON.stringify(bill.address2));
   ok('卡片字段未混入账单', !/bp-card|card-number|4242/.test(JSON.stringify(bill)));
+
+  /* 5c. 越南填写习惯：省市/坊社必须是下拉，且不带邮编与国家输入 */
+  console.log('\n[5c] 越南式地址字段');
+  const hasZip = await cdp.eval("!!document.getElementById('t-zip') || !!document.querySelector('[name=zip],[name=postal_code],[name=country]')");
+  ok('无邮编字段', hasZip === false);
+  const provOpts = await cdp.eval("(function(){var s=document.getElementById('t-city');return s?s.options.length:0})()");
+  ok('省市下拉已填充（34 省 + 占位）', provOpts === 35, 'options=' + provOpts);
+  const wardBefore = await cdp.eval("(function(){var s=document.getElementById('t-ward');return s?s.options.length:0})()");
+  ok('坊/社下拉随省市联动（已选中省份）', wardBefore > 1, 'options=' + wardBefore);
+  const wardDisabledAtFirst = await cdp.eval(`(function(){
+    var s = document.getElementById('t-ward');
+    var p = document.getElementById('t-city');
+    p.selectedIndex = 0; p.dispatchEvent(new Event('change', { bubbles: true }));
+    return s.disabled;
+  })()`);
+  ok('未选省市时坊/社下拉禁用', wardDisabledAtFirst === true);
+  await cdp.eval(`(function(){
+    var p = document.getElementById('t-city'); p.selectedIndex = 1; p.dispatchEvent(new Event('change', { bubbles: true }));
+    var w = document.getElementById('t-ward');
+    if (w.options.length > 1) { w.selectedIndex = 1; w.dispatchEvent(new Event('change', { bubbles: true })); }
+    return 1;
+  })()`);
+
+  /* 5d. 校验规则 */
+  console.log('\n[5d] 地址校验');
+  const vBadPhone = await cdp.eval(`(function(){var p=document.getElementById('t-phone');p.value='12345';return window.HS.checkoutValidate();})()`);
+  ok('非法电话被拦', /Số điện thoại không hợp lệ/.test(String(vBadPhone)), String(vBadPhone));
+  const vGood = await cdp.eval(`(function(){
+    document.getElementById('t-phone').value = '0912345678';
+    document.getElementById('t-name').value = 'Nguyễn Văn A';
+    document.getElementById('t-addr').value = '12 Lê Lợi';
+    document.getElementById('t-email').value = '';
+    return window.HS.checkoutValidate();
+  })()`);
+  ok('填全后校验通过', vGood === '', String(vGood));
 
   /* 6. 提交 → 守卫态（不跳转、不自己建单） */
   console.log('\n[6] 提交守卫');
-  await cdp.eval("(function(){var f=document.getElementById('t-name');if(f)f.value='Nguyen Van A';var e=document.getElementById('t-email');if(e)e.value='e2e@example.com';var a=document.getElementById('t-addr');if(a)a.value='12 Nguyen Hue';var c=document.getElementById('t-city');if(c)c.value='TP. HCM';var z=document.getElementById('t-zip');if(z)z.value='700000';})()");
+  await cdp.eval("(function(){var f=document.getElementById('t-name');if(f)f.value='Nguyen Van A';var a=document.getElementById('t-addr');if(a)a.value='12 Nguyen Hue';})()");
   await cdp.eval("(function(){function set(id,v){var el=document.getElementById(id);el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));}set('bp-card-number','4242424242424242');set('bp-card-expiry','12/30');set('bp-card-cvc','123');})()");
   await sleep(400);
   await cdp.eval("document.getElementById('bp-submit').click()");

@@ -58,33 +58,33 @@
             <h2>Thông tin khách hàng</h2>
             <div class="form-grid-2">
               <div class="field"><label for="t-name">Họ và tên</label>
-                <input id="t-name" name="name" autocomplete="name" placeholder="Nguyễn Văn A" required>
+                <input id="t-name" name="name" autocomplete="name" placeholder="Nguyễn Văn A">
               </div>
               <div class="field"><label for="t-phone">Số điện thoại</label>
                 <input id="t-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel"
-                       placeholder="09xx xxx xxx">
+                       maxlength="12" placeholder="09xx xxx xxx">
               </div>
             </div>
-            <div class="field"><label for="t-email">Email</label>
-              <input id="t-email" name="email" type="email" autocomplete="email" placeholder="email@example.com" required>
+            <div class="field"><label for="t-email">Email <span class="opt">(không bắt buộc)</span></label>
+              <input id="t-email" name="email" type="email" autocomplete="email" placeholder="email@example.com">
             </div>
-            <div class="field"><label for="t-addr">Địa chỉ nhận hàng</label>
-              <input id="t-addr" name="addr" autocomplete="address-line1" placeholder="Số nhà, tên đường" required>
-            </div>
+
+            <!-- 越南填写习惯：省市 → 坊/社 全部下拉，具体门牌号手填；不设邮编/国家 -->
             <div class="form-grid-2">
-              <div class="field"><label for="t-city">Thành phố / Tỉnh</label>
-                <input id="t-city" name="city" autocomplete="address-level2" placeholder="TP. Hồ Chí Minh" required>
+              <div class="field"><label for="t-city">Tỉnh/ Thành phố</label>
+                <select id="t-city" name="city" autocomplete="address-level1">
+                  <option value="">Chọn Tỉnh/ Thành phố</option>
+                </select>
               </div>
-              <div class="field"><label for="t-zip">Mã bưu chính</label>
-                <input id="t-zip" name="zip" autocomplete="postal-code" placeholder="700000" required>
+              <div class="field"><label for="t-ward">Phường/ Xã</label>
+                <select id="t-ward" name="ward" autocomplete="address-level3" disabled>
+                  <option value="">Chọn Phường/ Xã</option>
+                </select>
               </div>
             </div>
-            <div class="field"><label for="t-country">Quốc gia</label>
-              <select id="t-country" name="country" autocomplete="country">
-                <option value="VN">Việt Nam</option>
-                <option value="US">United States</option>
-                <option value="SG">Singapore</option>
-              </select>
+            <div class="field"><label for="t-addr">Địa chỉ</label>
+              <input id="t-addr" name="addr" autocomplete="address-line1" maxlength="100"
+                     placeholder="Số nhà, tên đường">
             </div>
           </div>
 

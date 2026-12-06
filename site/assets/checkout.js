@@ -1,9 +1,15 @@
-/* 结账页：只负责「订单壳子」——填 __BP_CART__、渲染合计、生成单号。
+/* 结账页：只负责「订单壳子 + 地址联动」——填 __BP_CART__、渲染合计、生成单号。
  * 不注册 submit、不 POST、不跳转（提交时序完全由 /bp/connector.js 决定，见契约 §6.2）
+ *
+ * 字段按越南填写习惯：省市、坊/社走下拉（数据取源站行政区划），门牌号手填；
+ * 不设邮编与国家的输入项（越南下单不需要）。
  */
 (function () {
   'use strict';
   var HS = window.HS;
+
+  var ADDR = null;          // [{ id, name, wards: [{ id, name }] }]
+  var addrPromise = null;
 
   function orderNumber() {
     var key = 'hs_order_no';
@@ -68,25 +74,122 @@
     HS.pixel.initiateCheckout(list, total);
   }
 
+  /* ---------------- 越南行政区划（省市 → 坊/社 联动下拉） ---------------- */
+  function loadAddress() {
+    if (addrPromise) return addrPromise;
+    addrPromise = fetch('/data/address.json')
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { ADDR = (j && j.provinces) || []; return ADDR; })
+      .catch(function () { ADDR = []; return ADDR; });
+    return addrPromise;
+  }
+
+  /* 下拉的 value 用名称（面板靠语义识别取值，收到 "512" 这类内部编号拼不出地址） */
+  function fillSelect(sel, rows, placeholder, keep) {
+    if (!sel) return;
+    var html = '<option value="">' + HS.esc(placeholder) + '</option>' + rows.map(function (x) {
+      var on = String(x.id) === String(keep || '') ? ' selected' : '';
+      return '<option value="' + HS.esc(x.name) + '" data-id="' + x.id + '"' + on + '>' + HS.esc(x.name) + '</option>';
+    }).join('');
+    sel.innerHTML = html;
+    sel.disabled = rows.length === 0;
+  }
+
+  function wireAddress() {
+    var prov = HS.q('#t-city');
+    var ward = HS.q('#t-ward');
+    if (!prov || !ward) return;
+    fillSelect(prov, [], 'Chọn Tỉnh/ Thành phố', '');
+    fillSelect(ward, [], 'Chọn Phường/ Xã', '');
+
+    function provinceByName(n) {
+      return (ADDR || []).filter(function (x) { return x.name === n; })[0];
+    }
+
+    prov.addEventListener('change', function () {
+      var p = provinceByName(String(prov.value || ''));
+      fillSelect(ward, (p && p.wards) || [], 'Chọn Phường/ Xã', '');
+      if (!p) fillSelect(ward, [], 'Chọn Phường/ Xã', '');
+    });
+
+    loadAddress().then(function (provinces) {
+      var keep = prov.value;
+      fillSelect(prov, provinces.map(function (p) { return { id: p.id, name: p.name }; }), 'Chọn Tỉnh/ Thành phố', '');
+      if (keep) {
+        prov.value = keep;
+        var p = provinceByName(keep);
+        if (p) fillSelect(ward, p.wards, 'Chọn Phường/ Xã', '');
+      }
+    });
+  }
+
+  /* ---------------- 表单校验（越南本地号码规则 /^(0|84)\d{9}$/） ---------------- */
+  var RE_PHONE = /^(0|84)\d{9}$/;
+  var RE_EMAIL = /^[a-zA-Z0-9_%+-]+(?:\.[a-zA-Z0-9_%+-]+)*@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$/;
+
+  function el(id) { return HS.q('#' + id); }
+
+  function mark(node, bad, msg) {
+    if (!node) return;
+    if (bad) { node.classList.add('bad'); node.setAttribute('aria-invalid', 'true'); }
+    else { node.classList.remove('bad'); node.removeAttribute('aria-invalid'); }
+    if (bad && msg && !HS._firstBad) HS._firstBad = { el: node, msg: msg };
+  }
+
+  /* 返回第一条错误文案（空串表示通过）；不拦提交，供外层流程与测试调用 */
+  function validate() {
+    HS._firstBad = null;
+    var name = el('t-name'), phone = el('t-phone'), email = el('t-email');
+    var prov = el('t-city'), ward = el('t-ward'), addr = el('t-addr');
+
+    var n = String((name && name.value) || '').trim();
+    mark(name, false);
+    if (!n) mark(name, true, 'Vui lòng nhập Họ và tên');
+    else if (n.length < 4) mark(name, true, 'Họ tên không thể ngắn hơn 4 ký tự');
+
+    var tel = String((phone && phone.value) || '').replace(/[\s.\-()]/g, '');
+    mark(phone, false);
+    if (!tel) mark(phone, true, 'Vui lòng nhập Số điện thoại');
+    else if (!RE_PHONE.test(tel)) mark(phone, true, 'Số điện thoại không hợp lệ');
+
+    var em = String((email && email.value) || '').trim();
+    mark(email, false);
+    if (em && !RE_EMAIL.test(em)) mark(email, true, 'Email không hợp lệ');
+
+    mark(prov, false); mark(ward, false);
+    if (!prov || !prov.value) mark(prov, true, 'Vui lòng chọn Tỉnh/ Thành phố');
+    if (!ward || !ward.value) mark(ward, true, 'Vui lòng chọn Phường/ Xã');
+
+    var a = String((addr && addr.value) || '').trim();
+    mark(addr, false);
+    if (!a) mark(addr, true, 'Vui lòng nhập Địa chỉ');
+    else if (a.length < 5) mark(addr, true, 'Địa chỉ phải từ 5 ký tự');
+
+    var bad = HS._firstBad;
+    if (bad) {
+      try { bad.el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
+      return bad.msg;
+    }
+    return '';
+  }
+
   function prefill() {
     try {
       var u = JSON.parse(localStorage.getItem('hs_profile') || '{}');
-      if (u.name) { var n = HS.q('#t-name'); if (n && !n.value) n.value = u.name; }
-      if (u.phone) { var p = HS.q('#t-phone'); if (p && !p.value) p.value = u.phone; }
-      if (u.email) { var e = HS.q('#t-email'); if (e && !e.value) e.value = u.email; }
-      if (u.addr) { var a = HS.q('#t-addr'); if (a && !a.value) a.value = u.addr; }
-      if (u.city) { var ci = HS.q('#t-city'); if (ci && !ci.value) ci.value = u.city; }
-      if (u.zip) { var z = HS.q('#t-zip'); if (z && !z.value) z.value = u.zip; }
+      var set = function (id, v) { var e = el(id); if (e && !e.value && v) e.value = v; };
+      set('t-name', u.name);
+      set('t-phone', u.phone);
+      set('t-email', u.email);
+      set('t-addr', u.addr);
     } catch (e) {}
   }
 
-  /* 电话：只允许数字 / + / 空格 / 括号 / 连字符；越南本地号码补 0 */
-  function normalizePhone() {
-    var el = HS.q('#t-phone');
-    if (!el) return '';
-    var v = String(el.value || '').replace(/[^\d+]/g, '');
+  /* 电话：只允许数字与 +；越南本地号码补前导 0 */
+  function normalizePhone(input) {
+    if (!input) return '';
+    var v = String(input.value || '').replace(/[^\d+]/g, '');
     if (/^[1-9]\d{8}$/.test(v)) v = '0' + v;
-    el.value = v;
+    input.value = v;
     return v;
   }
 
@@ -96,12 +199,13 @@
     paint();
     document.addEventListener('hs:cart-change', paint);
 
-    /* 电话格式规范化（connector 的 collectBilling 会按 name="phone" 取值） */
-    var phone = HS.q('#t-phone');
+    var phone = el('t-phone');
     if (phone) {
-      phone.addEventListener('blur', normalizePhone);
-      phone.addEventListener('change', normalizePhone);
+      phone.addEventListener('blur', function () { normalizePhone(phone); });
+      phone.addEventListener('change', function () { normalizePhone(phone); });
     }
+
+    wireAddress();
 
     /* 支付方式切换只影响视觉，卡表单始终在首屏（契约 §4.2） */
     HS.qa('.pay-opt').forEach(function (o) {
@@ -112,7 +216,8 @@
       });
     });
 
-    /* 记录购买事件结果（调试用，面板操作员也可在控制台看） */
+    HS.checkoutValidate = validate;
+
     window.addEventListener('hs:purchase', function (e) {
       try { console.log('[hs] Purchase', e.detail); } catch (err) {}
     });

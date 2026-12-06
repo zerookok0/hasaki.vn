@@ -82,6 +82,24 @@ ok('checkout.js 拉取 address.json', /data\/address\.json/.test(ckJs));
 ok('电话校验为越南规则（0|84 + 9 位）', /\(0\|84\)/.test(ckJs));
 ok('省市 → 坊/社 联动', /provinceByName/.test(ckJs) && /fillSelect\(ward/.test(ckJs));
 
+/* ---------- 2c. 资产版本号 / CDN 缓存（曾导致线上拿到旧 JS，下拉是空的） ---------- */
+console.log('\n[2c] 资产版本号');
+const assetsV = coText.match(/\/assets\/base\.css\?v=([0-9a-f]+)/);
+ok('HTML 的 assets 引用带版本号', !!assetsV, coText.match(/\/assets\/[^"]+/g) || '');
+const ver = assetsV ? assetsV[1] : '';
+ok('同页所有 js/css 版本号一致',
+  (coText.match(/\?v=([0-9a-f]{10})/g) || []).every((m) => m === '?v=' + ver), ver);
+for (const name of ['app.js', 'pixel.js', 'checkout.js']) {
+  ok('checkout 页 ' + name + ' 带版本号', new RegExp('/assets/' + name.replace('.', '\\.') + '\\?v=' + ver).test(coText));
+}
+ok('带版本号的资产生效', (await get('/assets/checkout.js?v=' + ver)).status === 200);
+const hd = fs.readFileSync(path.join(ROOT, 'public', '_headers'), 'utf8');
+const assetBlock = (hd.split('/assets/*')[1] || '').split('\n')[1] || '';
+ok('/assets/* 不再声明 immutable 长缓存', !/immutable|max-age=31536000/.test(assetBlock), assetBlock.trim());
+ok('/assets/* 改为 max-age=0 must-revalidate', /max-age=0/.test(assetBlock), assetBlock.trim());
+const bText = await text('/assets/base.css?v=' + ver);
+ok('版本号 URL 返回真实资源', bText.length > 1000 && !bText.includes('<!doctype html'), 'len=' + bText.length);
+
 /* ---------- 3. /bp/ 资源（§2） ---------- */
 console.log('\n[3] /bp/ 资源');
 for (const p of [
